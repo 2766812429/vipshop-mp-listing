@@ -1,0 +1,68 @@
+vipshop-mp-listing — 唯品会商家后台 新增商品（上架）技能包
+
+一、这是什么
+  DSH 技能（文件夹形式），不是单个 md。
+  入口：SKILL.md（说明文档）
+  参考：references/vip-field-map.md（字段/属性/控件 ID 速查）、references/CHANGELOG.md（变更记录）、
+        references/factory-info.json（工厂信息库：69 家厂家全称/地址/执行标准/塑料杯许可证号，配套 scripts/lookup-factory.py）、
+        references/category-templates/*.json（类目属性模板：bag / toy-leisure / watch-kids / figure / handwarmer / plasticcup）
+  脚本：scripts/table-to-config.py（表格→配置生成器：导图/分组/建目录/生成 relist-cfg 骨架，建议第一步）、
+        worker-one-shot.mjs（推荐一键上架，支持多标签并行+保存串行锁）、validate-cfg.mjs（上架前配置预检，纯 Node，含 TODO 检测）、
+        worker-image-hunt.mjs（无外链自动图搜采图）、probe-attrs.mjs（新类目属性探测）、vip-helpers.mjs（自动化辅助函数）、
+        worker-fill/upload/save.mjs（旧三段式模板，已不推荐）
+
+二、本机安装（3 份真实副本 + 3 个软链接，2026-12-22 核对）
+  真实副本（改完任意一处都要同步另两处并做 MD5 校验，三份脚本/文档字节一致）：
+    C:/Users/27668/.cc-switch/skills/vipshop-mp-listing   （基准，被下列软链指向）
+    C:/Users/27668/.gemini/config/skills/vipshop-mp-listing
+    C:/Users/27668/.dsh/skills/vipshop-mp-listing
+  软链接（指向 .cc-switch 副本，自动同步，无需单独改）：
+    C:/Users/27668/.workbuddy-ai/skills/vipshop-mp-listing
+    C:/Users/27668/.workbuddy/skills/vipshop-mp-listing
+    C:/Users/27668/.codex/skills/vipshop-mp-listing
+  依赖：ego-browser（本机 ego-browser CLI 已装，v2.3.1）；
+  唯品会商家后台 store.vip.com 需已登录（浏览器持久化 profile）。
+
+三、路径说明
+  本包里的脚本 import 用的是绝对路径：
+    file:///C:/Users/27668/.gemini/config/skills/vipshop-mp-listing/scripts/vip-helpers.mjs
+  （.dsh / .cc-switch 副本内容相同；复制脚本到工作目录时把 HELPER 指到你实际用的那份即可）
+  换机器/用户名时，把 SKILL.md 与 scripts/*.mjs 里这一串路径
+  （C:/Users/27668/.gemini/config/skills/vipshop-mp-listing）全部替换成实际路径
+  （路径里的反斜杠写成正斜杠 /）。
+
+四、注意
+  - 技能里的店铺/类目/选项 ID（儿童水杯、儿童背包/儿童书包、颜色 ID 等）是按「优奇玩具专营店」实测的，
+    其他店铺/类目需按 SKILL.md 的「通用方法」重新读页面。
+  - 先按表格选对店铺（右上角账号下拉；表内无店铺列时按表名归属/问用户），切店影响同浏览器全部标签，切好再开添加页。
+  - 先看表格产品图并核对外链：有外链→打开核对取图；无外链/缺图/货不对版→用表格图去淘宝以图搜图自己找同款（worker-image-hunt.mjs，search 出候选→人工核对选 chosen→collect 采集下载），找不到同款就跳过并备注。各面板首张展示图和列表图用表格对应实物；同型号不同颜色的素材（展示图 + 详情图）都可以传、尽量收齐。
+  - 图片预处理后，按 SKILL.md §三.13 配置有序的图片清单。各面板最多 12 张展示图、50 张详情图，详情可在款图和各个色图中整套复用。
+
+五、2026-12-20 更新要点（优奇 19 款实战）
+  - 分组：空行分隔的每段连续行 = 一个链接 = 一个 SPU；段内多行即使款号不同也合并为一个 SPU 的多 SKU（不要按款号拆）。
+  - 规格默认「均码」9246（书包类目别取第一个按钮，会选成 S）。
+  - 核对只用 SPU（列表页 #prodSpuIdSet），不要用款号；表格回填「备注」+「SPU」两列。
+  - 删除草稿：列表勾选 → 删除商品（原生 confirm → 回收站），helpers 有 deleteProductsBySpu。
+  - 儿童手表/手办类目另有必填：进网许可证号（填「无」）、执行标准（手表 GB/T 6044-2016，手办 GB 6675.1-2014）。
+  - 【2026-12-21 用户要求】手表售后维修信息一律选「手表」模板（下拉 afterSaleSelectTmpl 的 option value=13277），不再逐字段手填；worker-one-shot.mjs 已自动选模板填充，失败才回退手填。改已有商品 SPU 也是进编辑页选这个模板再保存。
+  - 淘宝以图搜图：表格图先转 JPG；点「搜同款」→ 上传 → 等预览/按钮变「搜索」再点搜索。详见 SKILL.md §三.15 与 field-map §24。
+  - 本目录的 scripts/ 与 references/ 已同步全部改动（含 worker-one-shot.mjs 回灌）。
+  - 提速（2026-12-20）：在 relist-cfg.json 同目录加 relist-pool.json {"concurrency":3} 即多标签并行（自动新开标签、共享 relist-run.json 队列，收尾自动关临时标签；并行时保存有串行锁，一次只让一个标签点保存，其余排队等）；上传等待已收紧为 350+600ms；zoomShot 默认不截图；可选项 detailOnColorPanels:false（详情只上款图）/ skipTrans:true。
+  - 开跑前预检：node "C:/Users/27668/.gemini/config/skills/vipshop-mp-listing/scripts/validate-cfg.mjs" "<工作目录>"（title 长度/品牌词、价格、图片文件与张数上限、手表售后与电话格式、run 名单等）。
+
+六、2026-12-20 新增：表格 → 配置生成器（建议开工第一步）
+  - 命令：py -3 "C:\Users\27668\.gemini\config\skills\vipshop-mp-listing\scripts\table-to-config.py" "<上架表.xlsx>" --out "<工作目录>"
+  - 它自动做：读表 / 嵌图导成 JPG / 空行分组 P01… / 建 product-images 并预处理 / 生成 relist-cfg 骨架 + image-hunt-cfg + run/pool + 待办报告。
+  - 类目属性放 references/category-templates/*.json（已带 bag / toy-leisure / watch-kids / figure 4 个）；按三级类目自动匹配，不同类目互不影响；没匹配到的类目用 scripts/probe-attrs.mjs 探测后加模板。
+  - 人只做两件事：图搜选款、补 _todo（title/osn/colors/按款属性）；补完跑 validate-cfg.mjs（TODO 会被报错拦住）→ worker-one-shot.mjs。
+  - 重复跑不会丢已填内容（保留 relist-cfg 里已有非 TODO 字段），图搜采完 tb/ 图片后重跑一次即可接进图片清单并重新预处理。
+  - 店铺守卫：生成时加 --store "优奇玩具专营店"（或表里有唯一店铺列）→ 写 relist-store.json；one-shot 开工前自动 getStore 核对、不对就 switchStore 切回（并行新标签/被切店导致类目找不到的坑，2026-12-20 实测修复）。
+
+七、2026-12-21 提速更新（糖墩墩 3 款 47 分钟复盘后）
+  - 并发默认 3：worker-one-shot.mjs 不配 relist-pool.json 也默认 min(3,款数) 并行；table-to-config 生成 pool 默认 3。
+  - 透明底图：款图失败 1 次即跳过（选填），SKU 色仍 3 轮；结果写 work/trans-<name>.json，失败会自动写进上架表备注。
+  - 图搜：worker-image-hunt.mjs 自动匹配候选（型号/容量/关键词/SKU 数，命中即停并下载）、并行扫描/采集、款号缓存 ~/.vipshop-listing-cache/hunt/、下载并发 5、详情只取前 18 张；hunt-sheets.py 只拼 main/sku。
+  - 模板：新增 handwarmer / plasticcup 模板；table-to-config 只提示未预填项、按厂家预填执行标准、多款并行预处理、--validate 自动预检、hunt cfg 自动带 cacheKey/minSku。
+  - 核对回填：新增 verify-spu.mjs（批量查列表→按标题匹配 SPU→索引延迟重查→自动回填）+ backfill-table.py（生成 _已上架.xlsx，保留 WPS 嵌图，备注自动汇总含透明底图失败项）。
+  - 新增脚本：scripts/verify-spu.mjs、scripts/backfill-table.py、scripts/hunt-sheets.py。
+  - 上传流程优化（已落到脚本，不只是文档）：展示图/详情图默认批量上传（一次传完，批量失败/破图自动退回逐张补传）；同款不同色先传款图整套 → 各色 tab 点「使用款图图片」→ 只换该色首图+列表图，详情图沿用款图（套用失败自动 fallback 到该色批量上传）。开关 useSpuImages:false 可退回每色独立上传。上传量约 178→82 张，省 5–6 分钟。
